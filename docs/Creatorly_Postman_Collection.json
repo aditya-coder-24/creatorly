@@ -1,0 +1,108 @@
+{
+  "info": {
+    "name": "Creatorly REST API Collection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Login (Demo User)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://localhost:8080/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"identifier\": \"aarav@creatorly.in\",\n  \"password\": \"Creator@123\"\n}"
+        }
+      }
+    },
+    {
+      "name": "2. Register Creator",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://localhost:8080/api/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"Test Creator\",\n  \"username\": \"test.creator\",\n  \"email\": \"test@creatorly.in\",\n  \"password\": \"Password@123\",\n  \"confirmPassword\": \"Password@123\"\n}"
+        }
+      }
+    },
+    {
+      "name": "3. Get Dashboard Summary",
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8080/api/creators/dashboard"
+      }
+    },
+    {
+      "name": "4. Search Creators",
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8080/api/creators/search?niche=Photography&sortBy=highest_match"
+      }
+    },
+    {
+      "name": "5. Get Recommendations",
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8080/api/creators/recommendations"
+      }
+    },
+    {
+      "name": "6. Get Match Score",
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8080/api/creators/2/match-score"
+      }
+    },
+    {
+      "name": "7. Send Collaboration Request",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://localhost:8080/api/collaborations",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"receiverId\": 3,\n  \"collaborationIdea\": \"Tech + Travel Gear Breakdown Reel\",\n  \"message\": \"Hey Rohan! Let's shoot a compact travel camera & laptop gear guide together.\"\n}"
+        }
+      }
+    },
+    {
+      "name": "8. Get Received Requests",
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8080/api/collaborations/received"
+      }
+    },
+    {
+      "name": "9. Get Conversations",
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8080/api/messages/conversations"
+      }
+    },
+    {
+      "name": "10. Get Notifications",
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8080/api/notifications"
+      }
+    }
+  ]
+}

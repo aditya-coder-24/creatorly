@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Discover Creators — Creatorly</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+    <link rel="stylesheet" href="/assets/css/style.css" />
+    <style>
+        .filter-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+        @media(max-width:960px){ .filter-grid{grid-template-columns:repeat(2,1fr);} }
+        @media(max-width:560px){ .filter-grid{grid-template-columns:1fr;} }
+    </style>
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar" id="appSidebar"></aside>
+        <div class="main-area">
+            <header class="topbar" id="appTopbar"></header>
+            <main class="page-content">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+                    <div>
+                        <h2 style="font-size:1.45rem;">Discover Creators</h2>
+                        <p style="font-size:0.86rem;color:var(--text-muted);">Search, filter, and sort verified database profiles with live compatibility scores.</p>
+                    </div>
+                    <span id="resultCount" style="font-size:0.86rem;font-weight:600;color:var(--pink);"></span>
+                </div>
+
+                <div class="card" style="margin-bottom:22px;">
+                    <form id="filterForm">
+                        <div class="filter-grid">
+                            <input type="text" id="fQuery" class="form-control" placeholder="Search name, @handle, niche, city..." />
+                            <select id="fNiche" class="form-control">
+                                <option value="">All Niches</option>
+                                <option>Fashion</option><option>Lifestyle</option><option>Travel</option><option>Fitness</option>
+                                <option>Food</option><option>Photography</option><option>Gaming</option><option>Technology</option>
+                                <option>Beauty</option><option>Education</option><option>Entertainment</option><option>Business</option>
+                                <option>Art and Design</option><option>Music</option><option>Other</option>
+                            </select>
+                            <input type="text" id="fLocation" class="form-control" placeholder="City (e.g., Mumbai, Delhi)" />
+                            <select id="fFollowers" class="form-control">
+                                <option value="">Any Follower Range</option>
+                                <option value="0-25000">Under 25K</option>
+                                <option value="25000-50000">25K – 50K</option>
+                                <option value="50000-100000">50K – 100K</option>
+                                <option value="100000-99999999">100K+</option>
+                            </select>
+                            <select id="fContentType" class="form-control">
+                                <option value="">All Content Types</option>
+                                <option>Reels</option><option>Short Videos</option><option>Photography</option>
+                                <option>Tutorials</option><option>Reviews</option><option>Vlogs</option>
+                                <option>Educational Content</option><option>Lifestyle Content</option>
+                            </select>
+                            <input type="text" id="fCollabPref" class="form-control" placeholder="Collab pref (e.g., Podcasts, Reels)" />
+                            <select id="fSortBy" class="form-control">
+                                <option value="highest_match">Sort: Highest Match</option>
+                                <option value="most_followers">Sort: Most Followers</option>
+                                <option value="least_followers">Sort: Least Followers</option>
+                                <option value="recently_joined">Sort: Recently Joined</option>
+                            </select>
+                            <div style="display:flex;gap:8px;">
+                                <button type="submit" class="btn-gradient" style="flex:1;"><i class="fa-solid fa-filter"></i> Apply</button>
+                                <button type="button" class="btn-outline" onclick="resetFilters()">Reset</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="creator-grid" id="discoverGrid"></div>
+            </main>
+        </div>
+    </div>
+
+    <script src="/assets/js/api.js"></script>
+    <script src="/assets/js/layout.js"></script>
+    <script>
+        async function fetchCreators() {
+            const params = new URLSearchParams();
+            const q = document.getElementById("fQuery").value.trim();
+            const niche = document.getElementById("fNiche").value;
+            const loc = document.getElementById("fLocation").value.trim();
+            const fRange = document.getElementById("fFollowers").value;
+            const ct = document.getElementById("fContentType").value;
+            const cp = document.getElementById("fCollabPref").value.trim();
+            const sortBy = document.getElementById("fSortBy").value;
+
+            if (q) params.set("q", q);
+            if (niche) params.set("niche", niche);
+            if (loc) params.set("location", loc);
+            if (fRange) {
+                const [minF, maxF] = fRange.split("-");
+                params.set("minFollowers", minF);
+                params.set("maxFollowers", maxF);
+            }
+            if (ct) params.set("contentType", ct);
+            if (cp) params.set("collabPref", cp);
+            if (sortBy) params.set("sortBy", sortBy);
+
+            const grid = document.getElementById("discoverGrid");
+            grid.innerHTML = `<p style="color:var(--text-muted);">Loading creators...</p>`;
+            try {
+                const list = await apiRequest("/api/creators/search?" + params.toString());
+                document.getElementById("resultCount").textContent = `${list.length} creators found`;
+                if (!list.length) {
+                    grid.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;padding:40px;"><p style="color:var(--text-muted);">No creators match your current filters. Try broadening your search.</p></div>`;
+                    return;
+                }
+                grid.innerHTML = list.map(c => {
+                    const score = c.matchScore ? Math.round(c.matchScore.overallScore) : 0;
+                    const label = c.matchScore ? c.matchScore.matchLabel : "Match";
+                    const reasons = (c.matchScore && c.matchScore.explanations) ? c.matchScore.explanations.slice(0, 2).join(" · ") : "";
+                    return `
+                        <div class="creator-card">
+                            <div class="creator-card-header">
+                                <img src="${escapeHtml(c.profilePicture)}" alt="${escapeHtml(c.fullName)}" />
+                                <div style="min-width:0;flex:1;">
+                                    <div style="font-weight:700;">${escapeHtml(c.fullName)}</div>
+                                    <div style="font-size:0.78rem;color:var(--text-muted);">@${escapeHtml(c.username)} · ${escapeHtml(c.location)}</div>
+                                </div>
+                                <span class="match-badge ${matchClass(score)}">${score}%</span>
+                            </div>
+                            <div class="creator-card-body">
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                                    <span class="niche-tag">${escapeHtml(c.primaryNiche)}</span>
+                                    <span style="font-size:0.82rem;font-weight:600;">${formatNumber(c.followerCount)} followers</span>
+                                </div>
+                                <p style="font-size:0.84rem;color:var(--text-muted);margin-bottom:8px;">${escapeHtml(c.bio)}</p>
+                                <div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:6px;"><strong>Format:</strong> ${escapeHtml(c.contentType)}</div>
+                                <div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:8px;"><strong>Open to:</strong> ${escapeHtml(c.collaborationPreferences || 'Open')}</div>
+                                <div style="font-size:0.75rem;color:var(--pink);font-weight:600;margin-bottom:8px;">${escapeHtml(label)} · ${escapeHtml(reasons)}</div>
+                                <div class="card-actions">
+                                    <a href="/creator-profile.html?id=${c.userId}" class="btn-outline btn-sm">View Profile</a>
+                                    <button class="btn-gradient btn-sm" onclick="openConnectModal(${c.userId}, '${escapeHtml(c.fullName)}', '${escapeHtml(c.username)}')">Connect</button>
+                                </div>
+                            </div>
+                        </div>`;
+                }).join("");
+            } catch (err) {
+                showToast(err.message, "error");
+            }
+        }
+
+        function resetFilters() {
+            document.getElementById("filterForm").reset();
+            fetchCreators();
+        }
+
+        document.getElementById("filterForm").addEventListener("submit", (e) => {
+            e.preventDefault();
+            fetchCreators();
+        });
+
+        (async function init() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const active = urlParams.get("tab") === "explore" ? "explore" : "discover";
+            const me = await initAppShell(active);
+            if (!me) return;
+            if (urlParams.get("q")) {
+                document.getElementById("fQuery").value = urlParams.get("q");
+            }
+            fetchCreators();
+        })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Messages — Creatorly</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+    <link rel="stylesheet" href="/assets/css/style.css" />
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar" id="appSidebar"></aside>
+        <div class="main-area">
+            <header class="topbar" id="appTopbar"></header>
+            <main class="page-content">
+                <div class="chat-shell">
+                    <div class="chat-list" id="conversationList">
+                        <div style="padding:16px;font-weight:700;border-bottom:1px solid var(--border);">Accepted Collaborations</div>
+                        <div id="convItems"></div>
+                    </div>
+                    <div class="chat-main">
+                        <div class="chat-header" id="chatHeader">
+                            <span style="color:var(--text-muted);font-size:0.9rem;">Select a conversation to start messaging</span>
+                        </div>
+                        <div class="chat-messages" id="chatMessages">
+                            <p style="margin:auto;color:var(--text-muted);font-size:0.9rem;">Messages appear here once you select an accepted collaboration.</p>
+                        </div>
+                        <form class="chat-input-bar" id="chatForm" style="display:none;">
+                            <input type="text" id="chatInput" class="form-control" placeholder="Write a message..." required />
+                            <button type="submit" class="btn-gradient"><i class="fa-solid fa-paper-plane"></i> Send</button>
+                        </form>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="/assets/js/api.js"></script>
+    <script src="/assets/js/layout.js"></script>
+    <script>
+        let currentUserId = null;
+        let activeConvoId = null;
+        let conversations = [];
+        let pollTimer = null;
+
+        async function loadConversations() {
+            conversations = await apiRequest("/api/messages/conversations");
+            const el = document.getElementById("convItems");
+            if (!conversations.length) {
+                el.innerHTML = `<p style="padding:20px;font-size:0.86rem;color:var(--text-muted);">No active chats yet. Accept a collaboration request to unlock messaging.</p>`;
+                return;
+            }
+            el.innerHTML = conversations.map(c => `
+                <div class="chat-item ${c.conversationId === activeConvoId ? 'active' : ''}" onclick="selectConversation(${c.conversationId})">
+                    <img src="${escapeHtml(c.partnerAvatar)}" alt="${escapeHtml(c.partnerName)}" />
+                    <div style="min-width:0;flex:1;">
+                        <div style="display:flex;justify-content:space-between;">
+                            <strong style="font-size:0.9rem;">${escapeHtml(c.partnerName)}</strong>
+                            ${c.unreadCount > 0 ? `<span class="nav-badge">${c.unreadCount}</span>` : ''}
+                        </div>
+                        <div style="font-size:0.75rem;color:var(--pink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(c.collaborationIdea)}</div>
+                        <div style="font-size:0.78rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(c.lastMessage)}</div>
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        async function selectConversation(convoId) {
+            activeConvoId = convoId;
+            const c = conversations.find(x => x.conversationId === convoId);
+            if (c) {
+                document.getElementById("chatHeader").innerHTML = `
+                    <img src="${escapeHtml(c.partnerAvatar)}" style="width:40px;height:40px;border-radius:50%;object-fit:cover;" />
+                    <div>
+                        <strong>${escapeHtml(c.partnerName)}</strong> <span style="font-size:0.8rem;color:var(--text-muted);">@${escapeHtml(c.partnerUsername)}</span>
+                        <div style="font-size:0.78rem;color:var(--purple);">${escapeHtml(c.collaborationIdea)}</div>
+                    </div>
+                `;
+            }
+            document.getElementById("chatForm").style.display = "flex";
+            await loadMessages();
+            await loadConversations();
+            if (pollTimer) clearInterval(pollTimer);
+            pollTimer = setInterval(loadMessages, 5000);
+        }
+
+        async function loadMessages() {
+            if (!activeConvoId) return;
+            try {
+                const msgs = await apiRequest(`/api/messages/${activeConvoId}`);
+                const box = document.getElementById("chatMessages");
+                if (!msgs.length) {
+                    box.innerHTML = `<p style="margin:auto;color:var(--text-muted);font-size:0.88rem;">No messages yet. Say hello!</p>`;
+                    return;
+                }
+                box.innerHTML = msgs.map(m => `
+                    <div class="msg-bubble ${m.senderId === currentUserId ? 'msg-sent' : 'msg-recv'}">
+                        <div>${escapeHtml(m.messageContent)}</div>
+                        <span class="msg-time">${formatDateTime(m.sentAt)}</span>
+                    </div>
+                `).join("");
+                box.scrollTop = box.scrollHeight;
+            } catch (err) {
+                showToast(err.message, "error");
+            }
+        }
+
+        document.getElementById("chatForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const input = document.getElementById("chatInput");
+            const text = input.value.trim();
+            if (!text || !activeConvoId) return;
+            input.value = "";
+            try {
+                await apiRequest("/api/messages", {
+                    method: "POST",
+                    body: JSON.stringify({ collaborationRequestId: activeConvoId, messageContent: text })
+                });
+                await loadMessages();
+                await loadConversations();
+            } catch (err) {
+                showToast(err.message, "error");
+            }
+        });
+
+        (async function init() {
+            const me = await initAppShell("messages");
+            if (!me) return;
+            currentUserId = me.userId;
+            await loadConversations();
+            const params = new URLSearchParams(window.location.search);
+            const cid = Number(params.get("conversationId"));
+            if (cid) {
+                selectConversation(cid);
+            } else if (conversations.length) {
+                selectConversation(conversations[0].conversationId);
+            }
+        })();
+    </script>
+</body>
+</html>

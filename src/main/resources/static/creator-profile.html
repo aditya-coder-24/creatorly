@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Creator Profile — Creatorly</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+    <link rel="stylesheet" href="/assets/css/style.css" />
+    <style>
+        .score-bar-track { height:8px; background:var(--bg-light); border-radius:999px; overflow:hidden; margin-top:4px; }
+        .score-bar-fill { height:100%; background:var(--gradient); border-radius:999px; }
+    </style>
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar" id="appSidebar"></aside>
+        <div class="main-area">
+            <header class="topbar" id="appTopbar"></header>
+            <main class="page-content" id="profileContainer">
+                <p style="color:var(--text-muted);">Loading creator profile...</p>
+            </main>
+        </div>
+    </div>
+
+    <script src="/assets/js/api.js"></script>
+    <script src="/assets/js/layout.js"></script>
+    <script>
+        (async function loadProfile() {
+            const me = await initAppShell("profile");
+            if (!me) return;
+            const params = new URLSearchParams(window.location.search);
+            const targetId = Number(params.get("id") || me.userId);
+            const isOwn = targetId === me.userId;
+
+            try {
+                const c = await apiRequest("/api/creators/" + targetId);
+                const m = c.matchScore;
+                const interestsHtml = (c.interests || []).map(i => `<span class="niche-tag" style="margin:3px;">${escapeHtml(i)}</span>`).join("");
+
+                document.getElementById("profileContainer").innerHTML = `
+                    <div class="card" style="display:flex;gap:28px;flex-wrap:wrap;align-items:center;margin-bottom:22px;">
+                        <div class="avatar-ring" style="width:128px;height:128px;margin:0;">
+                            <img src="${escapeHtml(c.profilePicture)}" alt="${escapeHtml(c.fullName)}" />
+                        </div>
+                        <div style="flex:1;min-width:250px;">
+                            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                                <h2 style="font-size:1.6rem;">${escapeHtml(c.fullName)}</h2>
+                                <span class="niche-tag">${escapeHtml(c.primaryNiche)}</span>
+                                ${c.secondaryNiche ? `<span class="niche-tag">${escapeHtml(c.secondaryNiche)}</span>` : ''}
+                            </div>
+                            <p style="color:var(--text-muted);margin:4px 0 10px;">@${escapeHtml(c.username)} · <i class="fa-solid fa-location-dot"></i> ${escapeHtml(c.location)}, ${escapeHtml(c.country || 'India')}</p>
+                            <p style="margin-bottom:14px;max-width:680px;">${escapeHtml(c.bio)}</p>
+                            <div style="display:flex;gap:24px;flex-wrap:wrap;margin-bottom:16px;font-size:0.92rem;">
+                                <span><strong>${formatNumber(c.postsCount)}</strong> Posts</span>
+                                <span><strong>${formatNumber(c.followerCount)}</strong> Followers</span>
+                                <span><strong>${formatNumber(c.followingCount)}</strong> Following</span>
+                                ${c.instagramUsername ? `<span style="color:var(--text-muted);"><i class="fa-brands fa-instagram"></i> @${escapeHtml(c.instagramUsername)} (unverified ref)</span>` : ''}
+                            </div>
+                            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                                ${isOwn
+                                    ? `<a href="/settings.html" class="btn-gradient"><i class="fa-solid fa-pen"></i> Edit Profile</a>`
+                                    : `<button class="btn-gradient" onclick="openConnectModal(${c.userId}, '${escapeHtml(c.fullName)}', '${escapeHtml(c.username)}')"><i class="fa-solid fa-handshake"></i> Send Collaboration Request</button>`}
+                                <a href="/discover.html" class="btn-outline">Back to Discover</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(300px, 1fr));gap:20px;">
+                        <div class="card">
+                            <h3 style="margin-bottom:14px;font-size:1.1rem;">Creator Details</h3>
+                            <p style="margin-bottom:8px;font-size:0.9rem;"><strong>Content Formats:</strong> ${escapeHtml(c.contentType)}</p>
+                            <p style="margin-bottom:8px;font-size:0.9rem;"><strong>Audience Category:</strong> ${escapeHtml(c.audienceCategory || 'General')}</p>
+                            <p style="margin-bottom:8px;font-size:0.9rem;"><strong>Preferred Collab Location:</strong> ${escapeHtml(c.preferredCollabLocation || c.location)}</p>
+                            <p style="margin-bottom:12px;font-size:0.9rem;"><strong>Collaboration Preferences:</strong> ${escapeHtml(c.collaborationPreferences || 'Open to ideas')}</p>
+                            <div><strong style="font-size:0.9rem;display:block;margin-bottom:6px;">Interests:</strong>${interestsHtml || '<span style="color:var(--text-muted);">None listed</span>'}</div>
+                        </div>
+
+                        ${!isOwn && m ? `
+                        <div class="card">
+                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+                                <h3 style="font-size:1.1rem;">Compatibility Breakdown</h3>
+                                <span class="match-badge ${matchClass(m.overallScore)}" style="font-size:0.9rem;">${Math.round(m.overallScore)}% · ${escapeHtml(m.matchLabel)}</span>
+                            </div>
+                            <div style="margin-bottom:10px;font-size:0.85rem;">Niche Compatibility (35%): <strong>${m.nicheScore}%</strong><div class="score-bar-track"><div class="score-bar-fill" style="width:${m.nicheScore}%"></div></div></div>
+                            <div style="margin-bottom:10px;font-size:0.85rem;">Audience Compatibility (25%): <strong>${m.audienceScore}%</strong><div class="score-bar-track"><div class="score-bar-fill" style="width:${m.audienceScore}%"></div></div></div>
+                            <div style="margin-bottom:10px;font-size:0.85rem;">Location Compatibility (20%): <strong>${m.locationScore}%</strong><div class="score-bar-track"><div class="score-bar-fill" style="width:${m.locationScore}%"></div></div></div>
+                            <div style="margin-bottom:14px;font-size:0.85rem;">Shared Interests (20%): <strong>${m.interestScore}%</strong><div class="score-bar-track"><div class="score-bar-fill" style="width:${m.interestScore}%"></div></div></div>
+                            <div style="background:var(--bg-light);padding:12px;border-radius:12px;font-size:0.84rem;">
+                                <strong>Why you match:</strong>
+                                <ul style="margin:6px 0 0 18px;color:var(--text-muted);">
+                                    ${(m.explanations || []).map(e => `<li>${escapeHtml(e)}</li>`).join("")}
+                                </ul>
+                                <p style="font-size:0.74rem;color:var(--text-muted);margin-top:8px;">*Compatibility score is an algorithmic recommendation indicator, not a guarantee.</p>
+                            </div>
+                        </div>` : ''}
+                    </div>
+                `;
+            } catch (err) {
+                showToast(err.message, "error");
+            }
+        })();
+    </script>
+</body>
+</html>

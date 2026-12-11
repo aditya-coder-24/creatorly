@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Notifications — Creatorly</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+    <link rel="stylesheet" href="/assets/css/style.css" />
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar" id="appSidebar"></aside>
+        <div class="main-area">
+            <header class="topbar" id="appTopbar"></header>
+            <main class="page-content">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+                    <div>
+                        <h2 style="font-size:1.45rem;">Notifications</h2>
+                        <p style="font-size:0.86rem;color:var(--text-muted);">Stay updated on collaboration requests and messages.</p>
+                    </div>
+                    <button class="btn-outline btn-sm" onclick="markAllRead()"><i class="fa-solid fa-check-double"></i> Mark All Read</button>
+                </div>
+                <div id="notifList" style="display:flex;flex-direction:column;gap:10px;"></div>
+            </main>
+        </div>
+    </div>
+
+    <script src="/assets/js/api.js"></script>
+    <script src="/assets/js/layout.js"></script>
+    <script>
+        async function loadNotifs() {
+            const list = await apiRequest("/api/notifications");
+            const el = document.getElementById("notifList");
+            if (!list.length) {
+                el.innerHTML = `<div class="card" style="text-align:center;padding:36px;color:var(--text-muted);">You're all caught up!</div>`;
+                return;
+            }
+            el.innerHTML = list.map(n => {
+                const targetLink = n.notificationType === "NEW_MESSAGE"
+                    ? `/messages.html?conversationId=${n.relatedEntityId}`
+                    : `/collaborations.html`;
+                return `
+                    <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:14px;${n.isRead ? '' : 'border-left:4px solid var(--pink);background:#fff9fc;'}">
+                        <div>
+                            <div style="font-size:0.92rem;font-weight:${n.isRead ? '400' : '600'};">${escapeHtml(n.notificationMessage)}</div>
+                            <div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;">${formatDateTime(n.createdAt)}</div>
+                        </div>
+                        <div style="display:flex;gap:8px;flex-shrink:0;">
+                            <a href="${targetLink}" class="btn-outline btn-sm">View</a>
+                            ${!n.isRead ? `<button class="btn-gradient btn-sm" onclick="markRead(${n.id})">Mark Read</button>` : ''}
+                        </div>
+                    </div>`;
+            }).join("");
+        }
+
+        async function markRead(id) {
+            await apiRequest(`/api/notifications/${id}/read`, { method: "PUT" });
+            loadNotifs();
+        }
+
+        async function markAllRead() {
+            await apiRequest(`/api/notifications/read-all`, { method: "PUT" });
+            showToast("All notifications marked as read.", "success");
+            loadNotifs();
+        }
+
+        (async function init() {
+            const me = await initAppShell("notifications");
+            if (me) loadNotifs();
+        })();
+    </script>
+</body>
+</html>

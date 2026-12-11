@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard — Creatorly</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+    <link rel="stylesheet" href="/assets/css/style.css" />
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar" id="appSidebar"></aside>
+        <div class="main-area">
+            <header class="topbar" id="appTopbar"></header>
+            <main class="page-content">
+                <!-- Welcome Banner -->
+                <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;margin-bottom:20px;">
+                    <div>
+                        <h2 id="welcomeHeading" style="font-size:1.35rem;">Welcome back!</h2>
+                        <p style="color:var(--text-muted);font-size:0.88rem;">Discover compatible creators, review match scores, and launch your next collaboration.</p>
+                    </div>
+                    <a href="/discover.html" class="btn-gradient"><i class="fa-solid fa-wand-magic-sparkles"></i> Find Collaborators</a>
+                </div>
+
+                <!-- Featured Creator Highlights (Stories Style) -->
+                <div class="stories-bar" id="featuredStories"></div>
+
+                <!-- Dashboard Stats -->
+                <div class="stats-grid" id="dashboardStats"></div>
+
+                <!-- Recommended Creators Section -->
+                <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 14px;">
+                    <div>
+                        <h3 style="font-size:1.15rem;">Recommended Creators For You</h3>
+                        <p style="font-size:0.8rem;color:var(--text-muted);">Ranked by Creatorly's weighted compatibility score (recommendation indicator)</p>
+                    </div>
+                    <a href="/discover.html" style="color:var(--pink);font-weight:600;font-size:0.88rem;">See All <i class="fa-solid fa-chevron-right"></i></a>
+                </div>
+                <div class="creator-grid" id="recommendedGrid" style="margin-bottom:28px;"></div>
+
+                <!-- Creator Feed & Recent Activity -->
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+                    <div>
+                        <h3 style="font-size:1.15rem;">Creator Feed</h3>
+                        <p style="font-size:0.8rem;color:var(--text-muted);">Demo showcase posts & active collaboration calls</p>
+                    </div>
+                </div>
+                <div class="creator-grid" id="feedGrid" style="margin-bottom:28px;"></div>
+
+                <div class="card">
+                    <h3 style="font-size:1.05rem;margin-bottom:12px;">Recent Activity</h3>
+                    <div id="recentActivityList"></div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="/assets/js/api.js"></script>
+    <script src="/assets/js/layout.js"></script>
+    <script>
+        (async function loadDashboard() {
+            const me = await initAppShell("home");
+            if (!me) return;
+            try {
+                const data = await apiRequest("/api/creators/dashboard");
+                document.getElementById("welcomeHeading").textContent = `Welcome back, ${data.currentUser.fullName.split(" ")[0]}!`;
+
+                // Stories / Featured Creators
+                const stories = [
+                    `<a class="story-item" href="/creator-profile.html?id=${data.currentUser.userId}">
+                        <div class="story-ring self"><img src="${escapeHtml(data.currentUser.profilePicture)}" alt="Your Profile" /></div>
+                        <div class="story-name">Your Profile</div>
+                    </a>`,
+                    ...data.featuredCreators.map((c, idx) => `
+                        <a class="story-item" href="/creator-profile.html?id=${c.userId}">
+                            <div class="story-ring">
+                                <img src="${escapeHtml(c.profilePicture)}" alt="${escapeHtml(c.fullName)}" />
+                                ${idx < 2 ? '<span class="story-pill">FEATURED</span>' : ''}
+                            </div>
+                            <div class="story-name">${escapeHtml(c.fullName.split(' ')[0])}</div>
+                        </a>
+                    `)
+                ];
+                document.getElementById("featuredStories").innerHTML = stories.join("");
+
+                // Stats
+                document.getElementById("dashboardStats").innerHTML = `
+                    <div class="stat-card"><div class="stat-label">Profile Views (Demo)</div><div class="stat-value">${data.profileViews}</div><div class="stat-sub">Creator discovery</div></div>
+                    <div class="stat-card"><div class="stat-label">Requests Sent</div><div class="stat-value">${data.requestsSent}</div><div class="stat-sub">Outgoing pitches</div></div>
+                    <div class="stat-card"><div class="stat-label">Requests Received</div><div class="stat-value">${data.requestsReceived}</div><div class="stat-sub">Incoming invites</div></div>
+                    <div class="stat-card"><div class="stat-label">Collaborations</div><div class="stat-value">${data.successfulCollaborations}</div><div class="stat-sub">Accepted projects</div></div>
+                    <div class="stat-card"><div class="stat-label">Connections</div><div class="stat-value">${data.connectionsCount}</div><div class="stat-sub">Active partners</div></div>
+                `;
+
+                // Recommended Creators
+                document.getElementById("recommendedGrid").innerHTML = data.recommendedCreators.map(c => {
+                    const score = c.matchScore ? Math.round(c.matchScore.overallScore) : 0;
+                    const label = c.matchScore ? c.matchScore.matchLabel : "";
+                    const reasons = (c.matchScore && c.matchScore.explanations) ? c.matchScore.explanations.slice(0, 2).join(" · ") : "";
+                    return `
+                        <div class="creator-card">
+                            <div class="creator-card-header">
+                                <img src="${escapeHtml(c.profilePicture)}" alt="${escapeHtml(c.fullName)}" />
+                                <div style="min-width:0;flex:1;">
+                                    <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(c.fullName)}</div>
+                                    <div style="font-size:0.78rem;color:var(--text-muted);">@${escapeHtml(c.username)} · ${escapeHtml(c.location)}</div>
+                                </div>
+                                <span class="match-badge ${matchClass(score)}">${score}%</span>
+                            </div>
+                            <div class="creator-card-body">
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                                    <span class="niche-tag">${escapeHtml(c.primaryNiche)}</span>
+                                    <span style="font-size:0.8rem;font-weight:600;">${formatNumber(c.followerCount)} followers</span>
+                                </div>
+                                <p style="font-size:0.84rem;color:var(--text-muted);margin-bottom:8px;">${escapeHtml(c.bio)}</p>
+                                <div style="font-size:0.76rem;color:var(--pink);font-weight:500;margin-bottom:6px;"><i class="fa-solid fa-sparkles"></i> ${escapeHtml(label)} · ${escapeHtml(reasons)}</div>
+                                <div class="card-actions">
+                                    <a href="/creator-profile.html?id=${c.userId}" class="btn-outline btn-sm">View Profile</a>
+                                    <button class="btn-gradient btn-sm" onclick="openConnectModal(${c.userId}, '${escapeHtml(c.fullName)}', '${escapeHtml(c.username)}')">Connect</button>
+                                </div>
+                            </div>
+                        </div>`;
+                }).join("");
+
+                // Feed Posts
+                document.getElementById("feedGrid").innerHTML = data.feedPosts.map(p => `
+                    <div class="creator-card">
+                        <div class="creator-card-header">
+                            <img src="${escapeHtml(p.creatorAvatar)}" alt="${escapeHtml(p.creatorName)}" />
+                            <div style="flex:1;min-width:0;">
+                                <div style="font-weight:700;font-size:0.92rem;">${escapeHtml(p.creatorName)}</div>
+                                <div style="font-size:0.76rem;color:var(--text-muted);">@${escapeHtml(p.creatorUsername)} · ${escapeHtml(p.creatorLocation)}</div>
+                            </div>
+                            ${p.matchScore ? `<span class="match-badge ${matchClass(p.matchScore)}">${Math.round(p.matchScore)}% Match</span>` : ''}
+                        </div>
+                        <img class="creator-card-media" src="${escapeHtml(p.imageUrl)}" alt="${escapeHtml(p.niche)}" />
+                        <div class="creator-card-body">
+                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                                <span class="niche-tag">${escapeHtml(p.niche)}</span>
+                                <span style="font-size:0.78rem;color:var(--text-muted);">${formatNumber(p.creatorFollowers)} followers</span>
+                            </div>
+                            <p style="font-size:0.85rem;margin-bottom:8px;">${escapeHtml(p.caption)}</p>
+                            <div style="font-size:0.78rem;color:var(--purple);font-weight:600;margin-bottom:8px;"><i class="fa-solid fa-bullhorn"></i> ${escapeHtml(p.collabCall)}</div>
+                            <div class="card-actions">
+                                <a href="/creator-profile.html?id=${p.creatorUserId}" class="btn-outline btn-sm">View Profile</a>
+                                <button class="btn-gradient btn-sm" onclick="openConnectModal(${p.creatorUserId}, '${escapeHtml(p.creatorName)}', '${escapeHtml(p.creatorUsername)}')">Connect</button>
+                            </div>
+                        </div>
+                    </div>
+                `).join("");
+
+                // Recent Activity
+                const actEl = document.getElementById("recentActivityList");
+                if (!data.recentActivity.length) {
+                    actEl.innerHTML = `<p style="color:var(--text-muted);font-size:0.88rem;">No recent activity yet.</p>`;
+                } else {
+                    actEl.innerHTML = data.recentActivity.map(n => `
+                        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);font-size:0.88rem;">
+                            <span><i class="fa-solid fa-circle-dot" style="color:${n.isRead?'#d4d4d4':'var(--pink)'};margin-right:8px;"></i>${escapeHtml(n.notificationMessage)}</span>
+                            <span style="font-size:0.75rem;color:var(--text-muted);white-space:nowrap;margin-left:12px;">${formatDateTime(n.createdAt)}</span>
+                        </div>
+                    `).join("");
+                }
+            } catch (err) {
+                showToast(err.message, "error");
+            }
+        })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Creator Onboarding — Creatorly</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+    <link rel="stylesheet" href="/assets/css/style.css" />
+</head>
+<body>
+    <div class="auth-wrapper">
+        <div class="auth-card" style="max-width:680px;">
+            <div style="text-align:center;margin-bottom:24px;">
+                <span class="brand-logo" style="justify-content:center;">
+                    <span class="brand-icon"><i class="fa-solid fa-sparkles"></i></span>
+                    <span class="brand-text">Complete Your Creator Profile</span>
+                </span>
+                <p style="color:var(--text-muted);font-size:0.88rem;margin-top:6px;">Tell us about your niche and goals so our matching engine can recommend ideal collaborators.</p>
+            </div>
+            <form id="onboardingForm">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+                    <div class="form-group">
+                        <label>City / Location *</label>
+                        <input type="text" id="location" class="form-control" placeholder="e.g., Mumbai, Delhi, Bengaluru" required />
+                    </div>
+                    <div class="form-group">
+                        <label>Country *</label>
+                        <input type="text" id="country" class="form-control" value="India" required />
+                    </div>
+                    <div class="form-group">
+                        <label>Primary Niche *</label>
+                        <select id="primaryNiche" class="form-control" required>
+                            <option value="">Select Primary Niche</option>
+                            <option>Fashion</option><option>Lifestyle</option><option>Travel</option><option>Fitness</option>
+                            <option>Food</option><option>Photography</option><option>Gaming</option><option>Technology</option>
+                            <option>Beauty</option><option>Education</option><option>Entertainment</option><option>Business</option>
+                            <option>Art and Design</option><option>Music</option><option>Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Secondary Niche</label>
+                        <select id="secondaryNiche" class="form-control">
+                            <option value="">Optional</option>
+                            <option>Fashion</option><option>Lifestyle</option><option>Travel</option><option>Fitness</option>
+                            <option>Food</option><option>Photography</option><option>Gaming</option><option>Technology</option>
+                            <option>Beauty</option><option>Education</option><option>Entertainment</option><option>Business</option>
+                            <option>Art and Design</option><option>Music</option><option>Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Follower Count *</label>
+                        <input type="number" id="followerCount" class="form-control" min="0" value="5000" required />
+                    </div>
+                    <div class="form-group">
+                        <label>Primary Content Type *</label>
+                        <select id="contentType" class="form-control" required>
+                            <option>Reels</option><option>Short Videos</option><option>Photography</option>
+                            <option>Tutorials</option><option>Reviews</option><option>Vlogs</option>
+                            <option>Educational Content</option><option>Lifestyle Content</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Audience Category</label>
+                        <input type="text" id="audienceCategory" class="form-control" placeholder="e.g., Gen Z & Young Adults" />
+                    </div>
+                    <div class="form-group">
+                        <label>Preferred Collab Location</label>
+                        <input type="text" id="preferredCollabLocation" class="form-control" placeholder="e.g., Mumbai / Remote" />
+                    </div>
+                    <div class="form-group">
+                        <label>Instagram Handle (optional reference)</label>
+                        <input type="text" id="instagramUsername" class="form-control" placeholder="@yourhandle" />
+                    </div>
+                    <div class="form-group">
+                        <label>Profile Visibility</label>
+                        <select id="profileVisibility" class="form-control">
+                            <option value="PUBLIC">Public (Discoverable)</option>
+                            <option value="PRIVATE">Private</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Short Bio *</label>
+                    <textarea id="bio" class="form-control" rows="3" placeholder="Tell other creators what you create and what collaborations excite you..." required></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Collaboration Interests (comma separated) *</label>
+                    <input type="text" id="interests" class="form-control" placeholder="Reels Collab, Travel Vlogs, Brand Shoots, Podcasts" required />
+                </div>
+                <button type="submit" class="btn-gradient" style="width:100%;padding:13px;">Save Profile & Enter Dashboard</button>
+            </form>
+        </div>
+    </div>
+    <script src="/assets/js/api.js"></script>
+    <script>
+        document.getElementById("onboardingForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const rawInterests = document.getElementById("interests").value;
+            const interests = rawInterests.split(",").map(s => s.trim()).filter(Boolean);
+            try {
+                await apiRequest("/api/creators/profile", {
+                    method: "POST",
+                    body: JSON.stringify({
+                        location: document.getElementById("location").value.trim(),
+                        country: document.getElementById("country").value.trim(),
+                        primaryNiche: document.getElementById("primaryNiche").value,
+                        secondaryNiche: document.getElementById("secondaryNiche").value,
+                        followerCount: Number(document.getElementById("followerCount").value),
+                        contentType: document.getElementById("contentType").value,
+                        audienceCategory: document.getElementById("audienceCategory").value.trim(),
+                        preferredCollabLocation: document.getElementById("preferredCollabLocation").value.trim(),
+                        instagramUsername: document.getElementById("instagramUsername").value.trim(),
+                        profileVisibility: document.getElementById("profileVisibility").value,
+                        bio: document.getElementById("bio").value.trim(),
+                        collaborationPreferences: rawInterests,
+                        interests
+                    })
+                });
+                showToast("Creator profile created!", "success");
+                setTimeout(() => window.location.href = "/dashboard.html", 450);
+            } catch (err) {
+                showToast(err.message, "error");
+            }
+        });
+    </script>
+</body>
+</html>

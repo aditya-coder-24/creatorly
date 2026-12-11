@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Collaborations — Creatorly</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+    <link rel="stylesheet" href="/assets/css/style.css" />
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar" id="appSidebar"></aside>
+        <div class="main-area">
+            <header class="topbar" id="appTopbar"></header>
+            <main class="page-content">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px;">
+                    <div>
+                        <h2 style="font-size:1.45rem;">Collaboration Requests</h2>
+                        <p style="font-size:0.86rem;color:var(--text-muted);">Manage incoming invitations and track pitches you've sent.</p>
+                    </div>
+                    <div style="display:flex;gap:8px;">
+                        <button class="btn-gradient btn-sm" id="tabReceived" onclick="switchTab('received')">Received</button>
+                        <button class="btn-outline btn-sm" id="tabSent" onclick="switchTab('sent')">Sent</button>
+                    </div>
+                </div>
+                <div id="collabList" style="display:flex;flex-direction:column;gap:14px;"></div>
+            </main>
+        </div>
+    </div>
+
+    <script src="/assets/js/api.js"></script>
+    <script src="/assets/js/layout.js"></script>
+    <script>
+        let currentTab = "received";
+
+        async function loadCollabs() {
+            const container = document.getElementById("collabList");
+            container.innerHTML = `<p style="color:var(--text-muted);">Loading requests...</p>`;
+            try {
+                const list = await apiRequest(`/api/collaborations/${currentTab}`);
+                if (!list.length) {
+                    container.innerHTML = `<div class="card" style="text-align:center;padding:36px;color:var(--text-muted);">No ${currentTab} collaboration requests yet.</div>`;
+                    return;
+                }
+                container.innerHTML = list.map(c => {
+                    const isRecv = currentTab === "received";
+                    const name = isRecv ? c.senderName : c.receiverName;
+                    const handle = isRecv ? c.senderUsername : c.receiverUsername;
+                    const avatar = isRecv ? c.senderAvatar : c.receiverAvatar;
+                    const partnerId = isRecv ? c.senderId : c.receiverId;
+                    const niche = isRecv ? c.senderNiche : c.receiverNiche;
+
+                    let actionBtns = "";
+                    if (isRecv && c.status === "PENDING") {
+                        actionBtns = `
+                            <button class="btn-gradient btn-sm" onclick="updateStatus(${c.id}, 'accept')"><i class="fa-solid fa-check"></i> Accept</button>
+                            <button class="btn-danger-outline btn-sm" onclick="updateStatus(${c.id}, 'reject')"><i class="fa-solid fa-xmark"></i> Reject</button>`;
+                    } else if (!isRecv && c.status === "PENDING") {
+                        actionBtns = `<button class="btn-danger-outline btn-sm" onclick="cancelReq(${c.id})">Cancel Request</button>`;
+                    } else if (c.status === "ACCEPTED") {
+                        actionBtns = `<a href="/messages.html?conversationId=${c.id}" class="btn-gradient btn-sm"><i class="fa-regular fa-paper-plane"></i> Open Chat</a>`;
+                    }
+
+                    return `
+                        <div class="card" style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;">
+                            <div style="display:flex;gap:14px;flex:1;min-width:260px;">
+                                <a href="/creator-profile.html?id=${partnerId}">
+                                    <img src="${escapeHtml(avatar)}" alt="${escapeHtml(name)}" style="width:54px;height:54px;border-radius:50%;object-fit:cover;border:2px solid var(--pink);" />
+                                </a>
+                                <div>
+                                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                        <strong>${escapeHtml(name)}</strong>
+                                        <span style="font-size:0.82rem;color:var(--text-muted);">@${escapeHtml(handle)}</span>
+                                        <span class="niche-tag">${escapeHtml(niche || 'Creator')}</span>
+                                        <span class="status-badge status-${c.status}">${c.status}</span>
+                                    </div>
+                                    <div style="font-weight:600;margin-top:6px;color:var(--purple);">${escapeHtml(c.collaborationIdea)}</div>
+                                    <p style="font-size:0.88rem;color:var(--text-muted);margin-top:4px;">${escapeHtml(c.message)}</p>
+                                    <div style="font-size:0.75rem;color:var(--text-muted);margin-top:6px;">${formatDateTime(c.createdAt)}</div>
+                                </div>
+                            </div>
+                            <div style="display:flex;gap:8px;align-items:center;">
+                                <a href="/creator-profile.html?id=${partnerId}" class="btn-outline btn-sm">Profile</a>
+                                ${actionBtns}
+                            </div>
+                        </div>`;
+                }).join("");
+            } catch (err) {
+                showToast(err.message, "error");
+            }
+        }
+
+        function switchTab(tab) {
+            currentTab = tab;
+            document.getElementById("tabReceived").className = tab === "received" ? "btn-gradient btn-sm" : "btn-outline btn-sm";
+            document.getElementById("tabSent").className = tab === "sent" ? "btn-gradient btn-sm" : "btn-outline btn-sm";
+            loadCollabs();
+        }
+
+        async function updateStatus(id, action) {
+            try {
+                await apiRequest(`/api/collaborations/${id}/${action}`, { method: "PUT" });
+                showToast(`Request ${action}ed!`, "success");
+                loadCollabs();
+            } catch (err) {
+                showToast(err.message, "error");
+            }
+        }
+
+        async function cancelReq(id) {
+            try {
+                await apiRequest(`/api/collaborations/${id}`, { method: "DELETE" });
+                showToast("Request cancelled.", "success");
+                loadCollabs();
+            } catch (err) {
+                showToast(err.message, "error");
+            }
+        }
+
+        (async function init() {
+            const me = await initAppShell("collaborations");
+            if (me) loadCollabs();
+        })();
+    </script>
+</body>
+</html>

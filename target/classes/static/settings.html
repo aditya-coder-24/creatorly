@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Settings — Creatorly</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+    <link rel="stylesheet" href="/assets/css/style.css" />
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar" id="appSidebar"></aside>
+        <div class="main-area">
+            <header class="topbar" id="appTopbar"></header>
+            <main class="page-content">
+                <h2 style="font-size:1.45rem;margin-bottom:18px;">Profile & Account Settings</h2>
+
+                <div class="card" style="margin-bottom:20px;display:flex;align-items:center;gap:20px;flex-wrap:wrap;">
+                    <img id="previewAvatar" src="" alt="Profile" style="width:84px;height:84px;border-radius:50%;object-fit:cover;border:3px solid var(--pink);" />
+                    <div>
+                        <h4 style="margin-bottom:6px;">Profile Picture</h4>
+                        <input type="file" id="picFile" accept="image/jpeg,image/png,image/webp,image/gif" style="font-size:0.85rem;" />
+                        <button class="btn-outline btn-sm" style="margin-top:8px;" onclick="uploadPic()"><i class="fa-solid fa-upload"></i> Upload New Photo</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <form id="settingsForm">
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:14px;">
+                            <div class="form-group"><label>Full Name</label><input type="text" id="sFullName" class="form-control" required /></div>
+                            <div class="form-group"><label>City / Location</label><input type="text" id="sLocation" class="form-control" required /></div>
+                            <div class="form-group">
+                                <label>Primary Niche</label>
+                                <select id="sPrimaryNiche" class="form-control" required>
+                                    <option>Fashion</option><option>Lifestyle</option><option>Travel</option><option>Fitness</option>
+                                    <option>Food</option><option>Photography</option><option>Gaming</option><option>Technology</option>
+                                    <option>Beauty</option><option>Education</option><option>Entertainment</option><option>Business</option>
+                                    <option>Art and Design</option><option>Music</option><option>Other</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Secondary Niche</label>
+                                <select id="sSecondaryNiche" class="form-control">
+                                    <option value="">None</option>
+                                    <option>Fashion</option><option>Lifestyle</option><option>Travel</option><option>Fitness</option>
+                                    <option>Food</option><option>Photography</option><option>Gaming</option><option>Technology</option>
+                                    <option>Beauty</option><option>Education</option><option>Entertainment</option><option>Business</option>
+                                    <option>Art and Design</option><option>Music</option><option>Other</option>
+                                </select>
+                            </div>
+                            <div class="form-group"><label>Follower Count</label><input type="number" id="sFollowers" class="form-control" min="0" required /></div>
+                            <div class="form-group"><label>Content Type</label><input type="text" id="sContentType" class="form-control" required /></div>
+                            <div class="form-group"><label>Instagram Handle (optional)</label><input type="text" id="sInstagram" class="form-control" /></div>
+                            <div class="form-group">
+                                <label>Profile Visibility</label>
+                                <select id="sVisibility" class="form-control">
+                                    <option value="PUBLIC">PUBLIC</option>
+                                    <option value="PRIVATE">PRIVATE</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group"><label>Bio</label><textarea id="sBio" class="form-control" rows="3"></textarea></div>
+                        <div class="form-group"><label>Collaboration Interests (comma separated)</label><input type="text" id="sInterests" class="form-control" /></div>
+                        <button type="submit" class="btn-gradient"><i class="fa-solid fa-floppy-disk"></i> Save Changes</button>
+                    </form>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="/assets/js/api.js"></script>
+    <script src="/assets/js/layout.js"></script>
+    <script>
+        (async function init() {
+            const me = await initAppShell("settings");
+            if (!me) return;
+            document.getElementById("previewAvatar").src = me.profilePicture;
+            document.getElementById("sFullName").value = me.fullName || "";
+            document.getElementById("sLocation").value = me.location || "";
+            document.getElementById("sPrimaryNiche").value = me.primaryNiche || "Lifestyle";
+            document.getElementById("sSecondaryNiche").value = me.secondaryNiche || "";
+            document.getElementById("sFollowers").value = me.followerCount || 0;
+            document.getElementById("sContentType").value = me.contentType || "Reels";
+            document.getElementById("sInstagram").value = me.instagramUsername || "";
+            document.getElementById("sVisibility").value = me.profileVisibility || "PUBLIC";
+            document.getElementById("sBio").value = me.bio || "";
+            document.getElementById("sInterests").value = (me.interests || []).join(", ");
+        })();
+
+        async function uploadPic() {
+            const file = document.getElementById("picFile").files[0];
+            if (!file) { showToast("Please choose an image file first.", "error"); return; }
+            const fd = new FormData();
+            fd.append("file", file);
+            try {
+                const res = await apiRequest("/api/creators/profile/picture", { method: "POST", body: fd });
+                document.getElementById("previewAvatar").src = res.profilePicture;
+                showToast("Profile picture updated!", "success");
+                initAppShell("settings");
+            } catch (err) {
+                showToast(err.message, "error");
+            }
+        }
+
+        document.getElementById("settingsForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const rawInt = document.getElementById("sInterests").value;
+            try {
+                await apiRequest("/api/creators/profile", {
+                    method: "PUT",
+                    body: JSON.stringify({
+                        fullName: document.getElementById("sFullName").value.trim(),
+                        location: document.getElementById("sLocation").value.trim(),
+                        primaryNiche: document.getElementById("sPrimaryNiche").value,
+                        secondaryNiche: document.getElementById("sSecondaryNiche").value,
+                        followerCount: Number(document.getElementById("sFollowers").value),
+                        contentType: document.getElementById("sContentType").value.trim(),
+                        instagramUsername: document.getElementById("sInstagram").value.trim(),
+                        profileVisibility: document.getElementById("sVisibility").value,
+                        bio: document.getElementById("sBio").value.trim(),
+                        collaborationPreferences: rawInt,
+                        interests: rawInt.split(",").map(s => s.trim()).filter(Boolean)
+                    })
+                });
+                showToast("Profile updated successfully!", "success");
+                initAppShell("settings");
+            } catch (err) {
+                showToast(err.message, "error");
+            }
+        });
+    </script>
+</body>
+</html>

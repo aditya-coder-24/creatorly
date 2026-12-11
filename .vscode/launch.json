@@ -1,0 +1,14 @@
+{
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Spring Boot-CreatorlyApplication<creatorly>",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "mainClass": "com.creatorly.CreatorlyApplication",
+            "projectName": "creatorly",
+            "args": "",
+            "envFile": "${workspaceFolder}/.env"
+        }
+    ]
+}
